@@ -205,9 +205,12 @@ The BTT SFS V2.0 pair (`switch_sensor`, `encoder_sensor`) is shared with V0.3048
   `_PAUSE_IF_PRINTING`, **never a bare `PAUSE`** (see encoder below)
   - Its `insert_gcode` runs `_FILAMENT_INSERT_PREPARE`: when no print is active and the toolhead sensor is clear it homes,
     moves to the purge position and preheats, then starts the swap flow in `nerdygriffin-macros/filament_swap.cfg`.
-    Here (AFC present) that flow shows no material prompt — set the lane material in the KlipperScreen AFC panel — and
-    polls `printer['AFC_lane extruder'].status` for `Tooled` after AFC's auto-load, then offers a purge at the lane's
-    material temperature (`default_material_temps`). AFC's `need_purge` flag is not exposed to macros; do not build on it.
+    Here (AFC present) its material prompt is built from `default_material_temps` and writes the choice to the lane
+    (`SET_MATERIAL` / `AFC_SET_SPOOL_TEMP LANE=extruder`). The AFC panel cannot do this: AFC ties the standalone lane's
+    `prep`/`load` to `tool_start`, so the panel shows "Lane Empty" with no editor until filament is at the toolhead, and
+    unloading clears the lane's material (`remember_spool` false). The flow polls `printer['AFC_lane extruder'].status`
+    for `Tooled`, re-applies the choice (AFC resets `material` on load) and offers a purge.
+    AFC's `need_purge` flag is not exposed to macros; do not build on it.
   - Renamed from `bypass` in `44331f0`. **Never name a sensor `bypass`** — AFC matches that name
     literally (`lookup_object('filament_switch_sensor bypass')`) and binds it as its bypass flag,
     which breaks `UNLOAD_FILAMENT` after a runout. See AFC gotchas below.
