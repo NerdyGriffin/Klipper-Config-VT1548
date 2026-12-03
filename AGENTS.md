@@ -41,7 +41,7 @@ push; and still edit shared macros in `klipper-nerdygriffin-macros`, never in a 
   - Local: `autotune.cfg` (TMC autotune), `TEST_SPEED.cfg`, `KAMP_Settings.cfg`, `AFC/*.cfg`, `nerdygriffin-macros.cfg`
   - Shared (`nerdygriffin-macros/`): `homing.cfg`, `idle_timeout.cfg`, `gcode_features.cfg` (`[pause_resume]`, `[force_move]`,
     `[exclude_object]`, `[firmware_retraction]`, `[gcode_arcs]`, `[respond]`), `positioning_macros.cfg`, `squiggly_purge.cfg`,
-    `shaketune.cfg`, `filament_management.cfg`, `print_macros.cfg`, `client.cfg`, `status_macros.cfg`, and the rest listed there
+    `shaketune.cfg`, `filament_management.cfg`, `filament_swap.cfg`, `print_macros.cfg`, `client.cfg`, `status_macros.cfg`, and the rest listed there
   - **Nevermore**: `nevermore.cfg` holds the `[nevermore]` StealthMax controller (BLE, `~/nevermore-controller`,
     `[update_manager nevermore]` in `moonraker.conf`) and is included from `printer.cfg`. The controller owns its
     fan (print mode, VOC policy, cooldown); the vent servo is driven by the shared `nerdygriffin-macros/nevermore.cfg`
@@ -138,7 +138,7 @@ RESTORE_GCODE_STATE NAME=my_operation MOVE=1
    - It is a copy of the installer template and drifts as upstream adds options. Resync with
      `diff -u ~/AFC-Klipper-Add-On/config/AFC.cfg AFC/AFC.cfg`. Intentional local divergences:
      absolute `VarFile`, `enable_runout_in_bypass: True`, `resume_speed: 1000` /
-     `resume_z_speed: 150`, `poop: False` / `kick: False`, `default_material_temps` (changed to match the slicer).
+     `resume_z_speed: 150`, `poop: False` / `kick: False`, `default_material_temps` (changed to match the slicer, plus `TPU`).
    - **`install-afc.sh` replaces the config rather than updating it.** Its `remove` step renames the
      whole `AFC/` directory to `AFC.backup.<YYYYMMDDHHMMSS>` (`mv AFC AFC.backup."$backup_date"` in
      `include/utils.sh`) and strips `[include AFC/*.cfg]` from `printer.cfg`. The installer then
@@ -203,6 +203,11 @@ The BTT SFS V2.0 pair (`switch_sensor`, `encoder_sensor`) is shared with V0.3048
   does **not** pause and no longer guards `RESUME` — it sits upstream of the bowden, so both jobs
   belong to the toolhead sensor (`92f233b`). Its `runout_gcode` is a message plus `RESET_STATUS`; if pausing is ever re-enabled use
   `_PAUSE_IF_PRINTING`, **never a bare `PAUSE`** (see encoder below)
+  - Its `insert_gcode` runs `_FILAMENT_INSERT_PREPARE`: when no print is active and the toolhead sensor is clear it homes,
+    moves to the purge position and preheats, then starts the swap flow in `nerdygriffin-macros/filament_swap.cfg`.
+    Here (AFC present) that flow shows no material prompt — set the lane material in the KlipperScreen AFC panel — and
+    polls `printer['AFC_lane extruder'].status` for `Tooled` after AFC's auto-load, then offers a purge at the lane's
+    material temperature (`default_material_temps`). AFC's `need_purge` flag is not exposed to macros; do not build on it.
   - Renamed from `bypass` in `44331f0`. **Never name a sensor `bypass`** — AFC matches that name
     literally (`lookup_object('filament_switch_sensor bypass')`) and binds it as its bypass flag,
     which breaks `UNLOAD_FILAMENT` after a runout. See AFC gotchas below.
